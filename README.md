@@ -19,7 +19,10 @@
 
 ## Як запустити
 
-Потрібні Node.js 20+ і PHP 8.1+ з розширенням `pdo_sqlite` (немає MySQL/Apache: використовується вбудований сервер PHP).
+Потрібні Node.js 20+ і PHP 8.1+ з розширеннями `pdo_sqlite`, `sqlite3` та `mbstring` (MySQL/Apache не потрібні: використовується вбудований сервер PHP).
+
+> **Windows:** у `php.ini` розкоментуйте `extension=pdo_sqlite`, `extension=sqlite3`, `extension=mbstring`
+> (і `extension_dir = "ext"`). Перевірка: `php -m | findstr /i "sqlite mbstring"`.
 
 ```bash
 npm install

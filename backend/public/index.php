@@ -5,6 +5,15 @@ require dirname(__DIR__) . '/src/Database.php';
 require dirname(__DIR__) . '/src/ProductRepository.php';
 require dirname(__DIR__) . '/src/OrderService.php';
 
+foreach (['pdo_sqlite', 'mbstring'] as $ext) {
+    if (!extension_loaded($ext)) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['error' => "Не ввімкнено розширення PHP: $ext (див. README)"], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+}
+
 // Вбудований сервер: віддаємо існуючі файли як є (php -S ... -t public public/index.php)
 if (PHP_SAPI === 'cli-server') {
     $file = __DIR__ . parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
