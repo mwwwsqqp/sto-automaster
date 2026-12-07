@@ -13,3 +13,6 @@ pnpm-debug.log*
 .idea
 .DS_Store
 *.local
+
+# база даних SQLite генерується: npm run db:seed
+backend/data/*.sqlite

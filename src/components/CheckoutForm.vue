@@ -6,6 +6,8 @@ import { formatPrice } from '../utils.js'
 // total — орієнтовна сума (props), submit — подія з даними клієнта (emit).
 defineProps({
   total: { type: Number, required: true },
+  busy: { type: Boolean, default: false }, // запит до сервера виконується
+  error: { type: String, default: '' }, // помилка відповіді сервера
 })
 
 const emit = defineEmits(['submit'])
@@ -153,6 +155,10 @@ function onSubmit() {
       <input v-model="form.comment" type="text" placeholder="Що турбує в авто?" />
     </label>
 
-    <button class="btn btn--primary btn--wide" type="submit">Записатися →</button>
+    <p v-if="error" class="field__error" role="alert">{{ error }}</p>
+
+    <button class="btn btn--primary btn--wide" type="submit" :disabled="busy">
+      {{ busy ? 'Надсилаємо…' : 'Записатися →' }}
+    </button>
   </form>
 </template>

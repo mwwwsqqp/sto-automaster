@@ -14,6 +14,10 @@ export function formatDate(iso) {
   return `${d}.${m}.${y}`
 }
 
+// Адреса бекенд-API. За замовчуванням '/api' (у dev Vite проксіює на PHP-сервер).
+// Для окремого хостингу бекенду: VITE_API_URL=https://example.com/api npm run build
+export const API_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
+
 // Шлях до файлу з теки public з урахуванням base у vite.config.js
 export function resolveAsset(path) {
   return `${import.meta.env.BASE_URL}${path}`

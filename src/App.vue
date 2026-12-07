@@ -3,7 +3,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import ProductCard from './components/ProductCard.vue'
 import CartItem from './components/CartItem.vue'
 import CheckoutForm from './components/CheckoutForm.vue'
-import { formatPrice, formatDate, pluralize, resolveAsset, MAX_QTY } from './utils.js'
+import { formatPrice, formatDate, pluralize, resolveAsset, API_URL, MAX_QTY } from './utils.js'
 
 const STORAGE_KEY = 'sto-cart'
 const ALL = 'Усі'
@@ -13,7 +13,7 @@ const PROMO_CODES = { STO10: 10, NEW5: 5 }
 
 /* ---------- Стан ---------- */
 
-const products = ref([]) // каталог послуг (завантажується з products.json)
+const products = ref([]) // каталог послуг (завантажується з PHP API: GET /api/products)
 const loading = ref(true)
 const loadError = ref('')
 
@@ -50,25 +50,27 @@ const promoInput = ref('')
 const promoMessage = ref({ text: '', ok: true })
 
 const order = ref(null) // дані щойно оформленого замовлення
+const submitting = ref(false)
+const submitError = ref('')
 const toast = ref('')
 let toastTimer = null
 
-/* ---------- Завантаження каталогу (fetch) ---------- */
+/* ---------- Завантаження каталогу з бекенду (fetch) ---------- */
 
 async function loadProducts() {
   loading.value = true
   loadError.value = ''
   try {
-    const response = await fetch(`${import.meta.env.BASE_URL}products.json`)
+    const response = await fetch(`${API_URL}/products`)
     if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    const data = await response.json()
-    if (!Array.isArray(data)) throw new Error('Некоректний формат products.json')
+    const data = (await response.json()).data
+    if (!Array.isArray(data)) throw new Error('Некоректна відповідь API')
     products.value = data
     // прибираємо із замовлення послуги, яких більше немає в каталозі
     cart.value = cart.value.filter((line) => data.some((p) => p.id === line.id))
   } catch (error) {
     console.error(error)
-    loadError.value = 'Не вдалося завантажити перелік послуг. Перевірте з’єднання та спробуйте ще раз.'
+    loadError.value = 'Не вдалося завантажити перелік послуг із сервера. Перевірте з’єднання та спробуйте ще раз.'
   } finally {
     loading.value = false
   }
@@ -186,14 +188,39 @@ function removePromo() {
 
 /* ---------- Оформлення замовлення ---------- */
 
-function placeOrder(customer) {
-  order.value = {
-    number: Math.floor(100000 + Math.random() * 900000),
-    name: customer.name,
-    visit: `${formatDate(customer.date)} о ${customer.time}`,
-    total: cartTotal.value,
+async function placeOrder(customer) {
+  if (submitting.value) return
+  submitting.value = true
+  submitError.value = ''
+  try {
+    const response = await fetch(`${API_URL}/orders`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...customer,
+        promo: appliedPromo.value,
+        items: cart.value.map(({ id, qty }) => ({ id, qty })),
+      }),
+    })
+    const body = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      const details = body.errors ? ` ${Object.values(body.errors).join(' ')}` : ''
+      throw new Error((body.error || `HTTP ${response.status}`) + details)
+    }
+    // сума береться з відповіді сервера (ціни рахуються на бекенді)
+    order.value = {
+      number: body.data.number,
+      name: body.data.name,
+      visit: `${formatDate(body.data.date)} о ${body.data.time}`,
+      total: body.data.total,
+    }
+    clearCart()
+  } catch (error) {
+    console.error(error)
+    submitError.value = `Не вдалося надіслати запис: ${error.message}`
+  } finally {
+    submitting.value = false
   }
-  clearCart()
 }
 
 /* ---------- localStorage: зберігаємо кошик при кожній зміні (watch) ---------- */
@@ -293,7 +320,7 @@ const productWord = (n) => pluralize(n, ['послуга', 'послуги', 'п
       </div>
     </section>
 
-    <section class="features" aria-label="Переваги магазину">
+    <section class="features" aria-label="Переваги СТО">
       <div class="container features__grid">
         <div class="feature">
           <span class="feature__icon" aria-hidden="true">🛡️</span>
@@ -482,7 +509,7 @@ const productWord = (n) => pluralize(n, ['послуга', 'послуги', 'п
         <template v-else>
           <p class="eyebrow">майже готово</p>
           <h2 class="section__title">Запис на візит</h2>
-          <CheckoutForm :total="cartTotal" @submit="placeOrder" />
+          <CheckoutForm :total="cartTotal" :busy="submitting" :error="submitError" @submit="placeOrder" />
         </template>
       </div>
     </section>

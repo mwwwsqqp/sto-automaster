@@ -1118,3 +1118,8 @@ code {
     transition: none !important;
   }
 }
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
